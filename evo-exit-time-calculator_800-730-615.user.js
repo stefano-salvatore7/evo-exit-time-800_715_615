@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name          EVO - Calcola Orario di Uscita - 3 posizioni
 // @namespace     https://unibo.it/
-// @version       1.0
-// @description   Calcola e mostra l'orario di uscita nel Cartellino. Include selettore fascia oraria e switch 8:00/7:30/6:15.
+// @version       2.0
+// @description   Calcola e mostra l'orario di uscita nel Cartellino. Include selettore fascia oraria e switch 8:00/7:30/6:15. Aggiornato per HRSuite EVO 2026.
 // @author        Stefano
 // @match         https://personale-unibo.hrgpi.it/*
 // @icon          https://www.unibo.it/favicon.ico
@@ -22,25 +22,25 @@
     };
     const DEFAULT_FASCIA = '07:30 - 08:30';
 
-    const STORAGE_KEY_FASCIA = 'evoExitTime_selectedFascia';
-    const STORAGE_KEY_CALC_MODE = 'evoExitTime_calcMode';
+    const STORAGE_KEY_FASCIA = 'evoExitTime_selectedFascia_3pos';
+    const STORAGE_KEY_CALC_MODE = 'evoExitTime_calcMode_3pos';
 
     // Colori per i bottoni e le pillole
-    const COLOR_PRIMARY_ACTIVE = "#bb2e29"; // Dusty Red - Colore principale per attiva
-    const COLOR_INACTIVE_BACKGROUND = "#ffffff"; // Sfondo bianco per il contenitore dello switch
-    const COLOR_INACTIVE_TEXT = "#333333"; // Testo grigio scuro per il segmento inattivo
-    const COLOR_SWITCH_BORDER = "#ffffff"; // Colore del bordino interno dello switch (bianco)
+    const COLOR_PRIMARY_ACTIVE = "#bb2e29";
+    const COLOR_INACTIVE_BACKGROUND = "#ffffff";
+    const COLOR_INACTIVE_TEXT = "#333333";
+    const COLOR_SWITCH_BORDER = "#ffffff";
 
     // Colori per la compact box
-    const COLOR_COMPACT_BOX_BACKGROUND = "#DDD8D8"; // Sfondo grigio molto chiaro
-    const COLOR_COMPACT_BOX_TEXT = "#333333"; // Testo grigio scuro/nero
-    const COLOR_COMPACT_BOX_VALUE = "#333333"; // Valore dell'orario in grigio scuro/nero
+    const COLOR_COMPACT_BOX_BACKGROUND = "#DDD8D8";
+    const COLOR_COMPACT_BOX_TEXT = "#333333";
+    const COLOR_COMPACT_BOX_VALUE = "#333333";
 
-    // Calcolo Tipi - MODIFICATO PER 8:00, 7:30 E 6:15
+    // Calcolo Tipi - 8:00, 7:30 e 6:15
     const CALC_MODE_EIGHT_ZERO = {
         key: 'eightZero',
         textShort: '8:00',
-        minutes: 480, // 8 ore e 0 minuti
+        minutes: 480, // 8 ore
         color: COLOR_PRIMARY_ACTIVE,
         logType: "8h 0m"
     };
@@ -68,12 +68,7 @@
     };
 
     const DEFAULT_CALC_MODE_KEY_SWITCH = CALC_MODE_EIGHT_ZERO.key;
-
-    // Definiamo il simbolo/testo per l'uscita
     const EXIT_LABEL = "Uscita:";
-
-    // --- Fine Definizione Costanti ---
-
 
     /**
      * Inietta il CSS per importare e applicare il font Open Sans e per gli stili dell'UI.
@@ -85,58 +80,51 @@
         style.innerHTML = `
             @import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;700&display=swap');
 
-            /* Applica Open Sans a tutti gli elementi nel container dei nostri elementi UI */
-            #evoCalculatorContainer *,
-            #evoCalculatorContainer {
+            #evoCalculatorContainer3pos *,
+            #evoCalculatorContainer3pos {
                 font-family: 'Open Sans', sans-serif !important;
             }
 
-            /* Nuovo contenitore principale con bordo e sfondo trasparente */
-            #evoCalculatorContainer {
-                border: 1px solid #e0e0e0; /* Bordo grigio chiaro */
+            #evoCalculatorContainer3pos {
+                border: 1px solid #e0e0e0;
                 border-radius: 8px;
                 padding: 15px;
                 margin-top: 15px;
                 margin-bottom: 15px;
-                background-color: transparent; /* Sfondo trasparente */
+                background-color: transparent;
                 box-shadow: 0 4px 10px rgba(0,0,0,0.05);
-                display: flex; /* Flexbox per allineare i gruppi orizzontalmente */
-                align-items: flex-start; /* Allinea in alto gli elementi flex */
-                gap: 15px; /* Spazio tra i gruppi principali (fascia+switch, e box uscita) */
-                flex-wrap: wrap; /* Permette agli elementi di andare a capo se lo spazio non basta */
-                width: fit-content; /* Il container si adatta alla larghezza del contenuto */
-            }
-
-            /* Contenitore per le label */
-            .evo-label {
-                font-size: 13px;
-                font-weight: 600; /* Semibold */
-                color: #555;
-                margin-bottom: 5px; /* Spazio sotto la label e sopra l'elemento */
-                white-space: nowrap; /* Evita che la label vada a capo */
-            }
-
-            /* Contenitore per ogni gruppo (label + input/box) */
-            .evo-group-wrapper {
                 display: flex;
-                flex-direction: column; /* Stack label sopra input */
-                align-items: center; /* Centra orizzontalmente label e input/box */
+                align-items: flex-start;
+                gap: 15px;
+                flex-wrap: wrap;
+                width: fit-content;
             }
 
-            /* Regolazione per la larghezza del gruppo che contiene Fascia e Switch per allineare la label "Linea oraria" */
-            .evo-group-wrapper.linea-oraria {
-                max-width: fit-content; /* Impedisce che si espanda troppo */
+            .evo-label-3pos {
+                font-size: 13px;
+                font-weight: 600;
+                color: #555;
+                margin-bottom: 5px;
+                white-space: nowrap;
             }
 
-            /* Contenitore per gli elementi di controllo (fascia + switch) - ora all'interno di .evo-group-wrapper */
-            .evo-controls-inner {
+            .evo-group-wrapper-3pos {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+            }
+
+            .evo-group-wrapper-3pos.linea-oraria {
+                max-width: fit-content;
+            }
+
+            .evo-controls-inner-3pos {
                 display: flex;
                 align-items: center;
-                gap: 7px; /* Il gap specifico richiesto tra fascia e switch */
+                gap: 7px;
             }
 
-            /* Stili per il selettore fascia oraria */
-            #fasciaOrariaSelector {
+            #fasciaOrariaSelector3pos {
                 padding: 8px;
                 border-radius: 5px;
                 border: 1px solid #ccc;
@@ -148,8 +136,7 @@
                 box-sizing: border-box;
             }
 
-            /* Stili per il contenitore dello switch */
-            .calc-mode-switch {
+            .calc-mode-switch-3pos {
                 display: flex;
                 position: relative;
                 border: 1px solid #ccc;
@@ -166,16 +153,15 @@
                 box-sizing: border-box;
                 padding: 3px;
                 box-shadow: 0 2px 4px rgba(0,0,0,0.15);
-                width: 216px; /* Modificato per 3 segmenti (144 * 1.5) */
+                width: 216px; /* 3 segmenti (144 * 1.5) */
                 height: 37.7667px;
             }
 
-            /* Cursore scorrevole interno (il "pomello") */
-            .calc-mode-slider {
+            .calc-mode-slider-3pos {
                 position: absolute;
                 top: 3px;
-                height: calc(100% - 6px); /* Altezza 100% - 2*padding_top/bottom del parent */
-                width: calc(33.33% - 6px); /* Modificato per 3 segmenti */
+                height: calc(100% - 6px);
+                width: calc(33.33% - 6px); /* 3 segmenti */
                 background-color: ${COLOR_PRIMARY_ACTIVE};
                 border-radius: inherit;
                 transition: left 0.2s ease;
@@ -183,19 +169,18 @@
                 box-shadow: 0 1px 2px rgba(0,0,0,0.2);
             }
 
-            /* Posizioni del cursore per 3 stati - AGGIUNTO pos-2 */
-            .calc-mode-slider.pos-0 {
-                left: 3px; /* Posizione iniziale a sinistra, rispetto al padding di 3px del parent */
+            /* Posizioni del cursore per 3 stati */
+            .calc-mode-slider-3pos.pos-0 {
+                left: 3px;
             }
-            .calc-mode-slider.pos-1 {
-                left: calc(33.33% + 3px); /* Posizione centrale */
+            .calc-mode-slider-3pos.pos-1 {
+                left: calc(33.33% + 3px);
             }
-            .calc-mode-slider.pos-2 {
-                left: calc(66.66% + 3px); /* Posizione finale a destra */
+            .calc-mode-slider-3pos.pos-2 {
+                left: calc(66.66% + 3px);
             }
 
-            /* Stili per i singoli segmenti (le 'etichette' statiche) all'interno dello switch */
-            .calc-mode-switch-segment {
+            .calc-mode-switch-segment-3pos {
                 flex: 1;
                 padding: 0 5px;
                 line-height: calc(37.7667px - 6px);
@@ -207,13 +192,11 @@
                 transition: color 0.2s ease;
             }
 
-            /* Colore del testo quando il segmento è "attivo" (cioè il cursore è sotto di esso) */
-            .calc-mode-switch-segment.active-text {
+            .calc-mode-switch-segment-3pos.active-text {
                 color: ${COLOR_SWITCH_BORDER};
             }
 
-            /* Stili per la pillola dell'orario di uscita calcolato */
-            .custom-exit-time-pill {
+            .custom-exit-time-pill-3pos {
                 background-color: ${COLOR_PRIMARY_ACTIVE};
                 color: white;
                 padding: 5px 10px;
@@ -221,19 +204,18 @@
                 font-weight: bold;
                 font-size: 12px;
                 display: inline-block;
-                white-space: nowrap; /* Mantenuto per prevenire il wrapping */
+                white-space: nowrap;
             }
 
-            /* Stili per la nuova box compatta con l'orario di uscita */
-            #compactExitTimeBox {
-                background-color: ${COLOR_COMPACT_BOX_BACKGROUND}; /* Grigio chiaro DDD8D8 */
-                color: ${COLOR_COMPACT_BOX_TEXT}; /* Nero */
+            #compactExitTimeBox3pos {
+                background-color: ${COLOR_COMPACT_BOX_BACKGROUND};
+                color: ${COLOR_COMPACT_BOX_TEXT};
                 width: 118.7px;
                 height: 37.8px;
                 box-sizing: border-box;
                 padding: 8px 12px;
                 border-radius: 5px;
-                border: 1px solid #ccc; /* Bordo grigio */
+                border: 1px solid #ccc;
                 font-size: 14px;
                 font-weight: bold;
                 white-space: nowrap;
@@ -244,27 +226,24 @@
                 gap: 5px;
             }
 
-            #compactExitTimeBox .value {
-                color: ${COLOR_COMPACT_BOX_VALUE}; /* Nero */
+            #compactExitTimeBox3pos .value {
+                color: ${COLOR_COMPACT_BOX_VALUE};
             }
 
-            /* Stile per il testo/simbolo di uscita nella box */
-            #compactExitTimeBox .exit-label {
+            #compactExitTimeBox3pos .exit-label {
                 font-size: 14px;
                 font-weight: bold;
                 line-height: 1;
                 vertical-align: middle;
-                color: ${COLOR_COMPACT_BOX_TEXT}; /* Nero */
+                color: ${COLOR_COMPACT_BOX_TEXT};
             }
         `;
         document.head.appendChild(style);
-        console.log("Stili Open Sans, UI, toggle slider, compact box, labels e container iniettati (v3.0).");
+        console.log("Stili CSS iniettati (v2.0 - 3 posizioni).");
     }
 
     /**
      * Converte una stringa oraria (HH:mm) in minuti totali dalla mezzanotte.
-     * @param {string} t - L'orario in formato "HH:mm".
-     * @returns {number} Il numero totale di minuti.
      */
     function timeToMinutes(t) {
         const [h, m] = t.split(':').map(Number);
@@ -273,8 +252,6 @@
 
     /**
      * Converte un numero totale di minuti dalla mezzanotte in una stringa oraria (HH:mm).
-     * @param {number} mins - Il numero totale di minuti.
-     * @returns {string} L'orario in formato "HH:mm".
      */
     function minutesToTime(mins) {
         const h = String(Math.floor(mins / 60)).padStart(2, '0');
@@ -283,87 +260,76 @@
     }
 
     /**
+     * Estrae le timbrature dalla nuova struttura HTML per il giorno corrente
+     */
+    function estraiTimbratureGiornoCorrente(giornoCorrente) {
+        const badgeList = [];
+        
+        const righeTabella = document.querySelectorAll('table tr');
+        let rigaGiornoCorrente = null;
+        
+        for (const riga of righeTabella) {
+            const primaColonna = riga.querySelector('td.table_td_mese');
+            if (primaColonna) {
+                const testoGiorno = primaColonna.textContent.trim();
+                const numeroGiorno = testoGiorno.split(' ')[0];
+                
+                if (numeroGiorno === giornoCorrente) {
+                    rigaGiornoCorrente = riga;
+                    console.log(`Trovata riga per il giorno ${giornoCorrente}:`, riga);
+                    break;
+                }
+            }
+        }
+        
+        if (!rigaGiornoCorrente) {
+            console.warn(`Nessuna riga trovata per il giorno ${giornoCorrente}`);
+            return { badgeList, rigaGiornoCorrente: null };
+        }
+        
+        const clockings = rigaGiornoCorrente.querySelectorAll('.clocking.entry, .clocking.exit');
+        
+        clockings.forEach(clocking => {
+            const isEntry = clocking.classList.contains('entry');
+            const tipo = isEntry ? 'E' : 'U';
+            
+            const orarioSpan = clocking.querySelector('span.fw-bold.text-black');
+            
+            if (orarioSpan) {
+                const orario = orarioSpan.textContent.trim();
+                
+                if (/^\d{2}:\d{2}$/.test(orario)) {
+                    badgeList.push({
+                        tipo: tipo,
+                        orario: orario,
+                        originalElement: clocking
+                    });
+                    console.log(`Timbratura trovata: ${tipo} ${orario}`);
+                }
+            }
+        });
+        
+        return { badgeList, rigaGiornoCorrente };
+    }
+
+    /**
      * Funzione generica per calcolare l'orario di uscita previsto.
-     * @param {string} fasciaSelezionataKey - La chiave della fascia oraria selezionata (es. '07:30 - 08:30').
-     * @param {number} minutiLavorativiNetti - I minuti di lavoro netto richiesti (es. 480 per 8h, 450 per 7h30m, 375 per 6h15m).
-     * @param {string} displayColor - Il colore esadecimale per la pillola dell'orario di uscita nella tabella.
-     * @param {string} calcoloTipo - Stringa per i log (es. "8h 0m", "7h 30m", "6h 15m").
      */
     function calcolaOrarioDiUscita(fasciaSelezionataKey, minutiLavorativiNetti, displayColor, calcoloTipo) {
         const limiteIngressoMinuti = timeToMinutes(FASCE_ORARIE[fasciaSelezionataKey]);
-        console.log(`--- Avvio calcolo (${calcoloTipo} - Ufficiale v3.0). Fascia selezionata: ${fasciaSelezionataKey}. Limite ingresso: ${FASCE_ORARIE[fasciaSelezionataKey]} ---`);
+        console.log(`--- Avvio calcolo (${calcoloTipo} - v2.0). Fascia: ${fasciaSelezionataKey}. Limite: ${FASCE_ORARIE[fasciaSelezionataKey]} ---`);
 
         const oggi = new Date();
         const giornoOggi = String(oggi.getDate());
         console.log(`Giorno corrente: ${giornoOggi}`);
 
-        const righeTabella = document.querySelectorAll('table tr');
-        let righeDelGiorno = [];
-        let foundTodayRow = false;
-
-        for (const riga of righeTabella) {
-            const primaCella = riga.querySelector("td");
-            if (primaCella) {
-                const testoPrimaCella = primaCella.textContent.trim();
-
-                if (testoPrimaCella === giornoOggi) {
-                    foundTodayRow = true;
-                    righeDelGiorno.push(riga);
-                }
-                else if (foundTodayRow && testoPrimaCella === "") {
-                    righeDelGiorno.push(riga);
-                }
-                else if (foundTodayRow && testoPrimaCella !== "") {
-                    break;
-                }
-            }
-        }
-
-        console.log(`Righe trovate per il giorno ${giornoOggi}:`, righeDelGiorno.length, righeDelGiorno);
-        if (righeDelGiorno.length === 0) {
-            console.warn("⚠️ Nessuna riga trovata per il giorno corrente.");
-            if (compactExitTimeBox) {
-                compactExitTimeBox.innerHTML = `<span class="exit-label">${EXIT_LABEL}</span> <span class="value">N/A</span>`;
-            }
-            return;
-        }
-
-        const badgeList = [];
-        for (const riga of righeDelGiorno) {
-            const possibleBadgeElements = riga.querySelectorAll("span[class*='badge-success'], span[class*='badge-danger'], div[class*='badge-success'], div[class*='badge-danger']");
-
-            possibleBadgeElements.forEach(badge => {
-                const orarioTesto = badge.textContent.trim();
-                let tipo = null;
-                let orario = null;
-
-                const matchStandard = orarioTesto.match(/^(E|U)\s(\d{2}:\d{2})$/);
-                const matchTelelavoro = orarioTesto.match(/^(E|U)\[(\d{2}:\d{2})\]$/);
-
-                if (matchStandard) {
-                    tipo = matchStandard[1];
-                    orario = matchStandard[2];
-                } else if (matchTelelavoro) {
-                    tipo = matchTelelavoro[1];
-                    orario = matchTelelavoro[2];
-                }
-
-                if (tipo && orario) {
-                    badgeList.push({
-                        tipo: tipo,
-                        orario: orario,
-                        originalElement: badge
-                    });
-                }
-            });
-        }
-
+        const { badgeList, rigaGiornoCorrente } = estraiTimbratureGiornoCorrente(giornoOggi);
+        
         badgeList.sort((a, b) => timeToMinutes(a.orario) - timeToMinutes(b.orario));
-
-        console.log("Badge rilevati (e ordinati cronologicamente):", badgeList);
+        console.log("Badge rilevati per oggi (ordinati):", badgeList);
 
         if (badgeList.length === 0) {
-            console.warn("⚠️ Nessun badge E/U trovato per il giorno corrente.");
+            console.warn("⚠️ Nessun badge E/U trovato per oggi.");
             if (compactExitTimeBox) {
                 compactExitTimeBox.innerHTML = `<span class="exit-label">${EXIT_LABEL}</span> <span class="value">N/A</span>`;
             }
@@ -372,7 +338,7 @@
 
         const entrataInizialeObj = badgeList.find(b => b.tipo === "E");
         if (!entrataInizialeObj) {
-            console.warn("⚠️ Nessuna timbratura di ENTRATA ('E') trovata.");
+            console.warn("⚠️ Nessuna timbratura di ENTRATA trovata per oggi.");
             if (compactExitTimeBox) {
                 compactExitTimeBox.innerHTML = `<span class="exit-label">${EXIT_LABEL}</span> <span class="value">N/A</span>`;
             }
@@ -383,10 +349,10 @@
         let entrataInizialeConsiderataMinuti = timeToMinutes(entrataInizialeEffettiva);
 
         if (entrataInizialeConsiderataMinuti < limiteIngressoMinuti) {
-            console.log(`Entrata (${entrataInizialeEffettiva}) antecedente al limite della fascia (${minutesToTime(limiteIngressoMinuti)}). Sarà considerata dalle ${minutesToTime(limiteIngressoMinuti)}.`);
+            console.log(`Entrata (${entrataInizialeEffettiva}) antecedente al limite (${minutesToTime(limiteIngressoMinuti)}). Considerata dalle ${minutesToTime(limiteIngressoMinuti)}.`);
             entrataInizialeConsiderataMinuti = limiteIngressoMinuti;
         } else {
-             console.log(`Entrata iniziale rilevata: ${entrataInizialeEffettiva}`);
+            console.log(`Entrata iniziale: ${entrataInizialeEffettiva}`);
         }
 
         const entrataInizialeVisualizzata = minutesToTime(entrataInizialeConsiderataMinuti);
@@ -405,8 +371,6 @@
             }
         }
 
-        // Questo blocco andrebbe rivisto se si vuole supportare U-E più complessa. Per ora la logica precedente bastava.
-        // Se pausaInizio è stato trovato, cerchiamo un'Entrata successiva
         if (pausaInizio) {
             for (let i = lastUIndex + 1; i < badgeList.length; i++) {
                 if (badgeList[i].tipo === "E") {
@@ -418,48 +382,51 @@
 
         if (pausaInizio && pausaFine) {
             const minutiPausaReale = timeToMinutes(pausaFine) - timeToMinutes(pausaInizio);
-            if (minutiPausaReale > 0 && minutiPausaReale < 180) { // Limitiamo a pause "ragionevoli" per evitare errori di timbratura
+            if (minutiPausaReale > 0 && minutiPausaReale < 180) {
                 pausaConsiderata = Math.max(PAUSA_MINIMA_PREDEFINITA, minutiPausaReale);
-                console.log(`Pausa considerata: ${pausaConsiderata} minuti (max tra reale e predefinita).`);
+                console.log(`Pausa considerata: ${pausaConsiderata} minuti.`);
             } else {
                 pausaConsiderata = PAUSA_MINIMA_PREDEFINITA;
-                console.log(`Pausa reale non valida o troppo lunga, usando pausa predefinita: ${pausaConsiderata} minuti.`);
+                console.log(`Pausa non valida, usando predefinita: ${pausaConsiderata} minuti.`);
             }
         } else {
             pausaConsiderata = PAUSA_MINIMA_PREDEFINITA;
-            console.log(`Nessuna pausa U-E valida trovata, usando pausa predefinita: ${pausaConsiderata} minuti.`);
+            console.log(`Nessuna pausa U-E, usando predefinita: ${pausaConsiderata} minuti.`);
         }
 
         const minutiLavorativiTotali = minutiLavorativiNetti + pausaConsiderata;
-
         const uscitaPrevistaMinuti = entrataInizialeConsiderataMinuti + minutiLavorativiTotali;
         const uscitaPrevista = minutesToTime(uscitaPrevistaMinuti);
 
-        console.log(`Calcolo finale (${calcoloTipo}): ${entrataInizialeVisualizzata} (entrata considerata) + ${minutiLavorativiTotali} minuti (lavoro base + pausa) = ${uscitaPrevista}`);
+        console.log(`Calcolo: ${entrataInizialeVisualizzata} + ${minutiLavorativiTotali} min = ${uscitaPrevista}`);
 
-        // 1. Aggiorna l'orario nella cella EVO originale (se esiste)
-        const celle = righeDelGiorno[0].querySelectorAll("td");
-        if (celle.length >= 8) {
-            const cellaOrario = celle[6];
-            cellaOrario.innerHTML = '';
-            const displaySpan = document.createElement('span');
-            displaySpan.textContent = `U ${uscitaPrevista}`;
-            displaySpan.classList.add('custom-exit-time-pill');
-
-            cellaOrario.appendChild(displaySpan);
-            cellaOrario.title = `Tipo: ${calcoloTipo} | Fascia: ${fasciaSelezionataKey} | Entrata effettiva: ${entrataInizialeEffettiva} | Entrata considerata: ${entrataInizialeVisualizzata} | ${minutiLavorativiNetti} minuti (netti) + ${pausaConsiderata} minuti (pausa)`;
-            console.log(`Orario ${displaySpan.textContent} (${calcoloTipo}) inserito nella cella EVO.`);
-        } else {
-            console.warn(`⚠️ Non ci sono abbastanza celle nella prima riga per inserire l'orario di uscita (${calcoloTipo}) nella tabella EVO.`);
+        // 1. Aggiorna il badge nella tabella (colonna "Orario")
+        if (rigaGiornoCorrente) {
+            const celle = rigaGiornoCorrente.querySelectorAll("td");
+            if (celle.length >= 5) {
+                const cellaOrario = celle[4];
+                
+                cellaOrario.innerHTML = '';
+                
+                const displaySpan = document.createElement('span');
+                displaySpan.textContent = `➡️ ${uscitaPrevista}`;
+                displaySpan.classList.add('custom-exit-time-pill-3pos');
+                displaySpan.title = `Tipo: ${calcoloTipo} | Fascia: ${fasciaSelezionataKey} | Entrata: ${entrataInizialeEffettiva} (considerata: ${entrataInizialeVisualizzata}) | ${minutiLavorativiNetti}min + ${pausaConsiderata}min pausa`;
+                
+                cellaOrario.appendChild(displaySpan);
+                console.log(`Badge ${displaySpan.textContent} inserito nella colonna Orario (sostituendo il contenuto precedente).`);
+            } else {
+                console.warn(`⚠️ Struttura celle non valida per inserire il badge.`);
+            }
         }
 
-        // 2. Aggiorna la nuova box compatta
+        // 2. Aggiorna la box compatta
         if (compactExitTimeBox) {
             compactExitTimeBox.innerHTML = `<span class="exit-label">${EXIT_LABEL}</span> <span class="value">${uscitaPrevista}</span>`;
-            compactExitTimeBox.title = `Orario di uscita calcolato con ${calcoloTipo}. Clicca per modificare la fascia o il calcolo.`;
+            compactExitTimeBox.title = `Orario calcolato con ${calcoloTipo}. Fascia: ${fasciaSelezionataKey} | Entrata: ${entrataInizialeEffettiva} (considerata: ${entrataInizialeVisualizzata}) | ${minutiLavorativiNetti}min + ${pausaConsiderata}min pausa`;
         }
 
-        console.log(`--- Fine calcolo per oggi (${calcoloTipo}) ---`);
+        console.log(`--- Fine calcolo (${calcoloTipo}) ---`);
     }
 
     let fasciaSelect = null;
@@ -468,17 +435,15 @@
     let sixFifteenSegment = null;
     let sliderElement = null;
     let compactExitTimeBox = null;
-
     let currentActiveModeKeySwitch = null;
 
     /**
-     * Aggiorna lo stato visivo dello switch (8:00 / 7:30 / 6:15) e ricalcola l'orario di uscita.
-     * @param {string} modeKey - La chiave della modalità di calcolo da attivare.
+     * Aggiorna lo stato visivo dello switch (8:00 / 7:30 / 6:15) e ricalcola.
      */
     function setActiveSwitchSegment(modeKey) {
         currentActiveModeKeySwitch = modeKey;
         GM_setValue(STORAGE_KEY_CALC_MODE, modeKey);
-        console.log(`Modalità di calcolo attiva dello switch salvata: ${modeKey}`);
+        console.log(`Modalità salvata: ${modeKey}`);
 
         if (eightZeroSegment) eightZeroSegment.classList.remove('active-text');
         if (sevenThirtySegment) sevenThirtySegment.classList.remove('active-text');
@@ -486,7 +451,7 @@
 
         let modeToCalculate = CALC_MODES_SWITCH[modeKey];
 
-        // MODIFICATO per gestire 3 posizioni
+        // Gestione 3 posizioni
         if (modeKey === CALC_MODE_EIGHT_ZERO.key) {
             if (sliderElement) {
                 sliderElement.classList.remove('pos-1', 'pos-2');
@@ -512,7 +477,6 @@
         }
     }
 
-
     const waitForPageElements = setInterval(() => {
         const cartellinoTitle = document.querySelector('div.title-label');
         const isCartellinoPage = cartellinoTitle && cartellinoTitle.textContent.includes('Cartellino');
@@ -523,30 +487,34 @@
             clearInterval(waitForPageElements);
             injectOpenSansAndUI_CSS();
 
-            const existingButtonsDiv = updateButton.closest('.row.buttons, div.row.mb-2');
+            let existingButtonsDiv = updateButton.closest('.row.buttons');
+            if (!existingButtonsDiv) {
+                existingButtonsDiv = updateButton.closest('div.row.mb-2');
+            }
+            if (!existingButtonsDiv) {
+                existingButtonsDiv = updateButton.closest('div.row');
+            }
 
             currentActiveModeKeySwitch = GM_getValue(STORAGE_KEY_CALC_MODE, DEFAULT_CALC_MODE_KEY_SWITCH);
 
-            // Nuovo contenitore principale che avvolge tutto
             const evoCalculatorContainer = document.createElement('div');
-            evoCalculatorContainer.id = 'evoCalculatorContainer';
+            evoCalculatorContainer.id = 'evoCalculatorContainer3pos';
 
-            // --- Gruppo "Linea oraria" (Label + Selettore Fascia + Switch) ---
+            // Gruppo "Linea oraria"
             const lineaOrariaGroupWrapper = document.createElement('div');
-            lineaOrariaGroupWrapper.classList.add('evo-group-wrapper', 'linea-oraria');
+            lineaOrariaGroupWrapper.classList.add('evo-group-wrapper-3pos', 'linea-oraria');
 
             const lineaOrariaLabel = document.createElement('div');
-            lineaOrariaLabel.classList.add('evo-label');
+            lineaOrariaLabel.classList.add('evo-label-3pos');
             lineaOrariaLabel.textContent = 'Linea oraria';
             lineaOrariaGroupWrapper.appendChild(lineaOrariaLabel);
 
-            const evoControlsInner = document.createElement('div'); // Contenitore per fascia e switch
-            evoControlsInner.classList.add('evo-controls-inner');
+            const evoControlsInner = document.createElement('div');
+            evoControlsInner.classList.add('evo-controls-inner-3pos');
 
-
-            // 1. Selettore Fascia Oraria
+            // Selettore Fascia
             fasciaSelect = document.createElement('select');
-            fasciaSelect.id = 'fasciaOrariaSelector';
+            fasciaSelect.id = 'fasciaOrariaSelector3pos';
             for (const key in FASCE_ORARIE) {
                 const option = document.createElement('option');
                 option.value = key;
@@ -557,70 +525,69 @@
             fasciaSelect.value = savedFascia;
             fasciaSelect.addEventListener('change', (e) => {
                 GM_setValue(STORAGE_KEY_FASCIA, e.target.value);
-                console.log(`Fascia oraria salvata: ${e.target.value}`);
+                console.log(`Fascia salvata: ${e.target.value}`);
                 let modeToCalculate = CALC_MODES_SWITCH[currentActiveModeKeySwitch];
                 calcolaOrarioDiUscita(fasciaSelect.value, modeToCalculate.minutes, modeToCalculate.color, modeToCalculate.logType);
             });
             evoControlsInner.appendChild(fasciaSelect);
 
-            // 2. Toggle Switch (8:00 / 7:30 / 6:15) - MODIFICATO PER 3 SEGMENTI
+            // Toggle Switch (3 segmenti)
             const calcModeSwitch = document.createElement('div');
-            calcModeSwitch.classList.add('calc-mode-switch');
+            calcModeSwitch.classList.add('calc-mode-switch-3pos');
             evoControlsInner.appendChild(calcModeSwitch);
 
             sliderElement = document.createElement('span');
-            sliderElement.classList.add('calc-mode-slider');
+            sliderElement.classList.add('calc-mode-slider-3pos');
             calcModeSwitch.appendChild(sliderElement);
 
             eightZeroSegment = document.createElement('span');
             eightZeroSegment.textContent = CALC_MODE_EIGHT_ZERO.textShort;
-            eightZeroSegment.classList.add('calc-mode-switch-segment');
+            eightZeroSegment.classList.add('calc-mode-switch-segment-3pos');
             eightZeroSegment.addEventListener('click', () => setActiveSwitchSegment(CALC_MODE_EIGHT_ZERO.key));
             calcModeSwitch.appendChild(eightZeroSegment);
 
             sevenThirtySegment = document.createElement('span');
             sevenThirtySegment.textContent = CALC_MODE_SEVEN_THIRTY.textShort;
-            sevenThirtySegment.classList.add('calc-mode-switch-segment');
+            sevenThirtySegment.classList.add('calc-mode-switch-segment-3pos');
             sevenThirtySegment.addEventListener('click', () => setActiveSwitchSegment(CALC_MODE_SEVEN_THIRTY.key));
             calcModeSwitch.appendChild(sevenThirtySegment);
 
             sixFifteenSegment = document.createElement('span');
             sixFifteenSegment.textContent = CALC_MODE_SIX_FIFTEEN.textShort;
-            sixFifteenSegment.classList.add('calc-mode-switch-segment');
+            sixFifteenSegment.classList.add('calc-mode-switch-segment-3pos');
             sixFifteenSegment.addEventListener('click', () => setActiveSwitchSegment(CALC_MODE_SIX_FIFTEEN.key));
             calcModeSwitch.appendChild(sixFifteenSegment);
 
-            lineaOrariaGroupWrapper.appendChild(evoControlsInner); // Aggiungi il contenitore interno al wrapper del gruppo
-            evoCalculatorContainer.appendChild(lineaOrariaGroupWrapper); // Aggiungi il gruppo al container principale
+            lineaOrariaGroupWrapper.appendChild(evoControlsInner);
+            evoCalculatorContainer.appendChild(lineaOrariaGroupWrapper);
 
-            // --- Gruppo "Ora del giorno" (Label + Box Uscita) ---
+            // Gruppo "Ora del giorno"
             const oraDelGiornoGroupWrapper = document.createElement('div');
-            oraDelGiornoGroupWrapper.classList.add('evo-group-wrapper');
+            oraDelGiornoGroupWrapper.classList.add('evo-group-wrapper-3pos');
 
             const oraDelGiornoLabel = document.createElement('div');
-            oraDelGiornoLabel.classList.add('evo-label');
+            oraDelGiornoLabel.classList.add('evo-label-3pos');
             oraDelGiornoLabel.textContent = 'Ora del giorno';
             oraDelGiornoGroupWrapper.appendChild(oraDelGiornoLabel);
 
-            // 3. Nuova Box Compatta per l'Orario di Uscita Calcolato
+            // Box Compatta Orario
             compactExitTimeBox = document.createElement('div');
-            compactExitTimeBox.id = 'compactExitTimeBox';
+            compactExitTimeBox.id = 'compactExitTimeBox3pos';
             compactExitTimeBox.innerHTML = `<span class="exit-label">${EXIT_LABEL}</span> <span class="value">--:--</span>`;
             oraDelGiornoGroupWrapper.appendChild(compactExitTimeBox);
 
             evoCalculatorContainer.appendChild(oraDelGiornoGroupWrapper);
 
-
-            // Inserimento del container principale nella pagina
+            // Inserimento
             if (existingButtonsDiv) {
                 existingButtonsDiv.appendChild(evoCalculatorContainer);
-                console.log("Container calcolatore EVO, labels e box aggiunti.");
+                console.log("Container 3 posizioni aggiunto al contenitore dei bottoni.");
             } else {
                 updateButton.parentNode.insertBefore(evoCalculatorContainer, updateButton.nextSibling);
-                console.warn("Non trovato div contenitore comune, riposizionato accanto ad 'Aggiorna'.");
+                console.warn("Container 3 posizioni inserito dopo il bottone 'Aggiorna'.");
             }
 
-            // Imposta lo stato iniziale dello switch ed esegui il calcolo iniziale
+            // Calcolo iniziale
             setActiveSwitchSegment(currentActiveModeKeySwitch);
         }
     }, 500);
